@@ -72,13 +72,13 @@ _main:
 	bl	_twice
 	sxtw	x19, w0
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _number@PAGE
 	add	x17, x17, _number@PAGEOFF
 	ldr	x19, [x17]
 	sxtw	x19, w19
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 L2:
 	ldp	x19, x20, [sp, #16]
 	ldp	x21, x22, [sp, #32]

@@ -8,6 +8,7 @@ namespace nuocc
  * output is linked with. See lib/printint.c.
  */
 constexpr char kPrintIntName[] = "printint";
+constexpr char kPrintValueName[] = "__printvalue";
 constexpr char kPrintCharName[] = "printchar";
 
 }   /* namespace nuocc */

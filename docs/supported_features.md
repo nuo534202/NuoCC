@@ -171,11 +171,12 @@
     escape, is refused, and a string may not be given to `print` or stored
     into a number.
 23. The `printchar()` Runtime Function. `printchar(x)` is called like any
-    other function and prints the one character whose code is `x`,
-    without a newline after it, so it is how the characters of a string
-    are shown: `for (p= "hi"; *p != 0; p= p + 1) printchar(*p);`. Its
-    argument must fit an `int` and it returns nothing; it is provided by
-    lib/printint.c together with `printint()`.
+    other function and prints the one byte whose code is `x`, from 0 to
+    255, without a newline after it, so it is how the characters of a
+    string are shown:
+    `for (p= "hi"; *p != 0; p= p + 1) printchar(*p);`. Its argument must
+    fit an `int` and it returns nothing; it is provided by lib/printint.c
+    together with `printint()`, which prints an `int` in decimal.
 24. Function Prototypes. A function may be declared without a body,
     before it is defined, so that it can be called from anywhere below the
     declaration: `int add(int a, int b);`. A later declaration of the same

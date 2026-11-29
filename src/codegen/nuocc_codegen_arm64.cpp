@@ -848,7 +848,7 @@ void Arm64Codegen::Return(reg_idx reg)
 void Arm64Codegen::PrintInt(reg_idx reg)
 {
     ofs_ << "\tmov\tx0, " << xreg_list_[reg] << std::endl;
-    ofs_ << "\tbl\t" << GlobName(kPrintIntName) << std::endl;
+    ofs_ << "\tbl\t" << GlobName(kPrintValueName) << std::endl;
 }
 
 /*

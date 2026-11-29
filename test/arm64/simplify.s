@@ -57,73 +57,73 @@ _main:
 	movz	x20, #2
 	mul	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	movz	x20, #8
 	mul	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	movz	x19, #2
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x20, [x17]
 	mul	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	movz	x20, #2
 	sdiv	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
@@ -131,43 +131,43 @@ _main:
 	sdiv	x21, x19, x20
 	msub	x19, x21, x20, x19
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	movz	x19, #0
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x20, [x17]
 	sub	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	movz	x20, #0
 	mul	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _value@PAGE
 	add	x17, x17, _value@PAGEOFF
 	ldrsw	x19, [x17]
 	movz	x20, #0
 	and	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	bl	_bump
 	sxtw	x19, w0
 	movz	x20, #0
 	mul	x19, x19, x20
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	bl	_bump
 	sxtw	x19, w0
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 	adrp	x17, _count@PAGE
 	add	x17, x17, _count@PAGEOFF
 	ldrsw	x19, [x17]
 	mov	x0, x19
-	bl	_printint
+	bl	___printvalue
 L2:
 	ldp	x19, x20, [sp, #16]
 	ldp	x21, x22, [sp, #32]

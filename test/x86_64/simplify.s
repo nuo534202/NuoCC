@@ -43,55 +43,55 @@ main:
 	movq	$2, %r9
 	imulq	%r9, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	$8, %r9
 	imulq	%r9, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movq	$2, %r8
 	movslq	value(%rip), %r9
 	imulq	%r9, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	$2, %r9
@@ -100,7 +100,7 @@ main:
 	idivq	%r9
 	movq	%rax, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	$2, %r9
@@ -109,41 +109,41 @@ main:
 	idivq	%r9
 	movq	%rdx, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movq	$0, %r8
 	movslq	value(%rip), %r9
 	subq	%r9, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	$0, %r9
 	imulq	%r9, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	value(%rip), %r8
 	movq	$0, %r9
 	andq	%r9, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	call	bump
 	movslq	%eax, %r8
 	movq	$0, %r9
 	imulq	%r9, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	call	bump
 	movslq	%eax, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movslq	count(%rip), %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 L2:
 	movq	%rbp, %rsp

@@ -871,7 +871,7 @@ void X86Codegen::Return(reg_idx reg)
 void X86Codegen::PrintInt(reg_idx reg)
 {
     ofs_ << "\tmovq\t" << reg_list_[reg] << ", %rdi" << std::endl;
-    ofs_ << "\tcall\t" << kPrintIntName << std::endl;
+    ofs_ << "\tcall\t" << kPrintValueName << std::endl;
     ofs_ << std::endl;
 }
 

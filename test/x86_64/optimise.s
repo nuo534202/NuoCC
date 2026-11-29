@@ -60,12 +60,12 @@ main:
 	addq	$16, %rsp
 	movslq	%eax, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 	movq	number(%rip), %r8
 	movslq	%r8d, %r8
 	movq	%r8, %rdi
-	call	printint
+	call	__printvalue
 
 L2:
 	movq	%rbp, %rsp

@@ -813,7 +813,7 @@ void QbeCodegen::Return(reg_idx reg)
 
 void QbeCodegen::PrintInt(reg_idx reg)
 {
-    ofs_ << "  call $" << kPrintIntName << "(l " << Register(reg) << ")";
+    ofs_ << "  call $" << kPrintValueName << "(l " << Register(reg) << ")";
     ofs_ << std::endl;
 }
 
