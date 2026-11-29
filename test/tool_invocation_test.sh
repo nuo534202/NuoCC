@@ -84,7 +84,12 @@ source=$work_dir/$stem.c
 printf 'int main() { return(0); }\n' > "$source"
 cpp_log=$work_dir/cpp-arguments
 expected=$work_dir/expected
-printf '%s\n' '-nostdinc' "-I$source_dir/lib/include" "$source" > "$expected"
+case $target in
+    m6809) pointer_size=2 ;;
+    *)     pointer_size=8 ;;
+esac
+printf '%s\n' '-nostdinc' "-I$source_dir/lib/include" \
+    "-DNUOCC_POINTER_SIZE=$pointer_size" "$source" > "$expected"
 
 (
     cd "$work_dir"

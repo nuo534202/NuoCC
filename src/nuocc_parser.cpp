@@ -1294,10 +1294,10 @@ InitialValue Parser::ParseConstantValue(const TypeRef& type,
         std::exit(1);
     }
 
-    if (IsPointerType(type.type) && !has_cast)
+    if (IsPointerType(type.type) && !has_cast && value != 0)
     {
-        std::cerr << "syntax error: a number may only be given to a pointer";
-        std::cerr << " behind a cast!" << std::endl;
+        std::cerr << "syntax error: a number other than zero may only be";
+        std::cerr << " given to a pointer behind a cast!" << std::endl;
         std::exit(1);
     }
 

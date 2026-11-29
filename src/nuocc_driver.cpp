@@ -362,7 +362,9 @@ std::optional<std::string> Driver::Preprocess(const std::string& source,
      */
     std::vector<std::string> arguments = cpp_command;
     arguments.insert(arguments.end(), {"-nostdinc",
-        "-I" + std::string(NUOCC_INCLUDE_DIR), source});
+        "-I" + std::string(NUOCC_INCLUDE_DIR),
+        "-DNUOCC_POINTER_SIZE=" + std::to_string(TargetSizes().pointer_size),
+        source});
     const ToolCommand command{
         .arguments = std::move(arguments),
         .input_files = {}};

@@ -197,6 +197,23 @@ PrimitiveType ValueAt(PrimitiveType type)
 namespace
 {
 
+/* Whether a tree is the integer zero which may also mean no address. */
+bool IsNullPointerConstant(const AstNodePtr& tree)
+{
+    return tree && tree->GetAstNodeTag() == A_AstIntLit &&
+           IsIntType(tree->GetType()) &&
+           static_cast<const AstIntLit&>(*tree).GetValue() == 0;
+}
+
+/* Give the zero the pointer type of the context which accepts it. */
+void MakeNullPointer(AstNodePtr& tree, PrimitiveType wanted)
+{
+    AstNodePtr left = nullptr;
+    AstNodePtr right = nullptr;
+
+    tree = std::make_unique<AstIntLit>(left, right, 0, wanted);
+}
+
 /*
  * Two integer types: the narrower one is widened to the wider one, and one
  * which is already wider than the type wanted cannot be narrowed to fit.
@@ -247,6 +264,18 @@ bool ModifyType(AstNodePtr& tree,
          ValueAt(type) == PrimitiveType::kVoid ||
          ValueAt(wanted) == PrimitiveType::kVoid))
         return true;
+
+    /*
+     * Zero is the one integer which stands for a pointer at nothing. It may
+     * be assigned, returned or passed to a pointer, and compared with one;
+     * it is not an offset for pointer arithmetic.
+     */
+    if (IsPointerType(wanted) && IsNullPointerConstant(tree) &&
+        (!op || *op == T_Assign || IsComparisonOp(*op)))
+    {
+        MakeNullPointer(tree, wanted);
+        return true;
+    }
 
     /*
      * The integer becomes an offset into what the pointer points at, so it

@@ -2,20 +2,29 @@
 #define NUOCC_STDDEF_H
 
 /*
- * The width of a size in bytes. The language has only signed integers, so
- * this is the signed type which is as wide as an address.
+ * The language has only signed integers. size_t therefore keeps the signed
+ * type which has the same width as an address on this target.
  */
+#if NUOCC_POINTER_SIZE == 2
+typedef int size_t;
+#elif NUOCC_POINTER_SIZE == 8
 typedef long size_t;
+#else
+#error unsupported pointer width for size_t
+#endif
 
 /* How far apart two addresses are, measured in bytes. */
+#if NUOCC_POINTER_SIZE == 2
+typedef int ptrdiff_t;
+#elif NUOCC_POINTER_SIZE == 8
 typedef long ptrdiff_t;
+#else
+#error unsupported pointer width for ptrdiff_t
+#endif
 
-/*
- * A pointer which points at nothing. It is a void pointer so that it may be
- * given to any pointer, and a cast is what turns the zero into one.
- */
+/* The zero which stands for either an integer or a pointer at nothing. */
 #ifndef NULL
-#define NULL (void *)0
+#define NULL 0
 #endif
 
 #endif  /* NUOCC_STDDEF_H */
