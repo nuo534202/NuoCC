@@ -30,7 +30,7 @@ public:
     }
 
 private:
-    NodeTag tag_;
+    NodeTag tag_ = T_UnknownToken;
 };
 
 }   /* namespace nuocc */

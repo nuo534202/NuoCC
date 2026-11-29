@@ -28,7 +28,7 @@ public:
     }
 
 private:
-    T value_;
+    T value_{};
 };
 
 class KeyWord : public Node
@@ -50,7 +50,7 @@ public:
     }
 
 private:
-    NodeTag word_;
+    NodeTag word_ = T_UnknownToken;
 };
 
 class Identifier : public Node

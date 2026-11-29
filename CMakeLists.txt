@@ -95,6 +95,16 @@ if(BUILD_TESTING)
     add_test(NAME symbol_table COMMAND symbol_table_test)
     set_tests_properties(symbol_table PROPERTIES TIMEOUT 10)
 
+    add_executable(node_defaults_test
+        test/node_defaults_test.cpp
+        src/nodes/nuocc_ast_nodes.cpp
+        src/utils/nuocc_type_check.cpp)
+    target_include_directories(node_defaults_test PRIVATE
+        ${PROJECT_SOURCE_DIR}/include)
+
+    add_test(NAME node_defaults COMMAND node_defaults_test)
+    set_tests_properties(node_defaults PROPERTIES TIMEOUT 10)
+
     add_test(NAME tool_invocation
         COMMAND /bin/sh ${PROJECT_SOURCE_DIR}/test/tool_invocation_test.sh
             $<TARGET_FILE:nuocc> ${PROJECT_SOURCE_DIR})

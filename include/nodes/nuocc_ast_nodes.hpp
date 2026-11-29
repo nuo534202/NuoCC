@@ -74,8 +74,8 @@ private:
     AstNodePtr left_;
     AstNodePtr mid_;
     AstNodePtr right_;
-    AstNodeTag node_type_;
-    PrimitiveType type_;
+    AstNodeTag node_type_ = A_AstNode;
+    PrimitiveType type_ = PrimitiveType::kNone;
     std::shared_ptr<CompositeType> composite_;
 };
 
