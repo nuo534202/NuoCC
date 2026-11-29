@@ -221,7 +221,7 @@ AstNodePtr Parser::FunctionDeclaration(const std::vector<NodePtr>& token_list,
         return nullptr;
     }
 
-    const idx_t symbol_mark = symbol_table_.Mark();
+    const SymbolTable::Checkpoint symbol_mark = symbol_table_.Mark();
 
     local_stack_size_ = 0;
     for (Symbol& parameter : parameters)

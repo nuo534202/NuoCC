@@ -31,14 +31,27 @@ public:
      * answers whether the name was known.
      */
     bool UpdateSymbol(const Symbol& symbol);
-    idx_t Mark() const;
-    void Restore(idx_t mark);
+
+    /*
+     * A scope boundary records both namespaces so restoring it removes every
+     * declaration made inside the scope. Restore throws CompilerError when a
+     * count is beyond the current table and leaves the table unchanged.
+     */
+    struct Checkpoint
+    {
+        idx_t symbols;
+        idx_t tags;
+    };
+
+    Checkpoint Mark() const;
+    void Restore(const Checkpoint& checkpoint);
 
     /*
      * The tag of a struct is looked up on its own, because C lets a tag
      * and a variable share a name: `struct fred` and `int fred` may both
      * be declared, and only a tag is what `struct fred` names.
      */
+    /* AddTag throws CompilerError when the tag is empty. */
     void AddTag(const std::shared_ptr<CompositeType>& type);
     std::shared_ptr<CompositeType> FindTag(const std::string& name) const;
 

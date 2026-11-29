@@ -86,6 +86,15 @@ if(BUILD_TESTING)
     add_test(NAME tool_command COMMAND tool_command_test)
     set_tests_properties(tool_command PROPERTIES TIMEOUT 10)
 
+    add_executable(symbol_table_test
+        test/symbol_table_test.cpp
+        src/utils/nuocc_symbol_table.cpp)
+    target_include_directories(symbol_table_test PRIVATE
+        ${PROJECT_SOURCE_DIR}/include)
+
+    add_test(NAME symbol_table COMMAND symbol_table_test)
+    set_tests_properties(symbol_table PROPERTIES TIMEOUT 10)
+
     add_test(NAME tool_invocation
         COMMAND /bin/sh ${PROJECT_SOURCE_DIR}/test/tool_invocation_test.sh
             $<TARGET_FILE:nuocc> ${PROJECT_SOURCE_DIR})

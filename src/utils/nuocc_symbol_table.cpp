@@ -1,5 +1,7 @@
 #include "utils/nuocc_symbol_table.hpp"
 
+#include "utils/nuocc_error.hpp"
+
 namespace nuocc
 {
 
@@ -41,6 +43,9 @@ bool SymbolTable::UpdateSymbol(const Symbol& symbol)
 
 void SymbolTable::AddTag(const std::shared_ptr<CompositeType>& type)
 {
+    if (!type)
+        throw CompilerError("error: a symbol table tag cannot be empty");
+
     tags_.push_back(type);
 }
 
@@ -57,14 +62,22 @@ std::shared_ptr<CompositeType> SymbolTable::FindTag(
     return nullptr;
 }
 
-idx_t SymbolTable::Mark() const
+SymbolTable::Checkpoint SymbolTable::Mark() const
 {
-    return symbols_.size();
+    return {.symbols = symbols_.size(), .tags = tags_.size()};
 }
 
-void SymbolTable::Restore(idx_t mark)
+void SymbolTable::Restore(const Checkpoint& checkpoint)
 {
-    symbols_.resize(mark);
+    if (checkpoint.symbols > symbols_.size() ||
+        checkpoint.tags > tags_.size())
+    {
+        throw CompilerError(
+            "error: cannot restore an invalid symbol table checkpoint");
+    }
+
+    symbols_.resize(checkpoint.symbols);
+    tags_.resize(checkpoint.tags);
 }
 
 }   /* namespace nuocc */
