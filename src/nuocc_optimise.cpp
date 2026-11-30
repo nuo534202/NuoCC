@@ -1,6 +1,7 @@
 #include "nuocc_optimise.hpp"
 
 #include <limits>
+#include <utility>
 
 #include "utils/nuocc_type_check.hpp"
 
@@ -194,10 +195,7 @@ bool CanRepresentFolded(int64 value, PrimitiveType type)
  */
 AstNodePtr FoldedLeaf(int64 value, PrimitiveType type)
 {
-    AstNodePtr left = nullptr;
-    AstNodePtr right = nullptr;
-
-    return std::make_unique<AstIntLit>(left, right,
+    return std::make_unique<AstIntLit>(nullptr, nullptr,
                                        static_cast<int32>(value), type);
 }
 
@@ -341,7 +339,10 @@ bool WriteMultiplyAsShift(AstNodePtr& tree)
     const PrimitiveType type = tree->GetType();
     AstNodePtr places_leaf = FoldedLeaf(places, type);
 
-    tree = std::make_unique<AstOperator>(value, places_leaf, T_LShift, type);
+    tree = std::make_unique<AstOperator>(std::move(value),
+                                         std::move(places_leaf),
+                                         T_LShift,
+                                         type);
     return true;
 }
 

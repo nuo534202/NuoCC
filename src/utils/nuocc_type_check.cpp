@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <utility>
 
 namespace nuocc
 {
@@ -37,7 +38,9 @@ AstNodePtr ScaleOffset(AstNodePtr& tree,
                        const std::shared_ptr<CompositeType>& composite)
 {
     return std::make_unique<AstScale>(
-        tree, pointer_type, ValueSize(ValueAt(pointer_type), composite));
+        std::move(tree),
+        pointer_type,
+        ValueSize(ValueAt(pointer_type), composite));
 }
 
 }   /* namespace */
@@ -208,10 +211,7 @@ bool IsNullPointerConstant(const AstNodePtr& tree)
 /* Give the zero the pointer type of the context which accepts it. */
 void MakeNullPointer(AstNodePtr& tree, PrimitiveType wanted)
 {
-    AstNodePtr left = nullptr;
-    AstNodePtr right = nullptr;
-
-    tree = std::make_unique<AstIntLit>(left, right, 0, wanted);
+    tree = std::make_unique<AstIntLit>(nullptr, nullptr, 0, wanted);
 }
 
 /*
@@ -226,7 +226,7 @@ bool ModifyIntType(AstNodePtr& tree, PrimitiveType type, PrimitiveType wanted)
     if (PrimitiveSize(type) > PrimitiveSize(wanted))
         return false;
 
-    tree = std::make_unique<AstWiden>(tree, wanted);
+    tree = std::make_unique<AstWiden>(std::move(tree), wanted);
 
     return true;
 }

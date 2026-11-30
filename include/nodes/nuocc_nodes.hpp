@@ -9,22 +9,25 @@ class Node
 {
 public:
     Node() = default;
-    Node(const NodeTag& tag) : tag_(tag) {}
+    explicit Node(NodeTag tag) : tag_(tag) {}
 
-    Node(const Node& node)
-    {
-        tag_ = node.tag_;
-    }
+protected:
+    /* Derived nodes may copy or move the base, but callers cannot slice one. */
+    Node(const Node&) = default;
+    Node(Node&&) noexcept = default;
+    Node& operator=(const Node&) = default;
+    Node& operator=(Node&&) noexcept = default;
 
+public:
     virtual ~Node() = default;
 
 public:
-    const NodeTag& GetNodeTag() const
+    NodeTag GetNodeTag() const
     {
         return tag_;
     }
 
-    bool IsA(const NodeTag& tag) const
+    bool IsA(NodeTag tag) const
     {
         return tag_ == tag;
     }

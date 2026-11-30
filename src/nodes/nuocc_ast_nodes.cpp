@@ -1,9 +1,22 @@
 #include "nodes/nuocc_ast_nodes.hpp"
 
+#include <cassert>
+#include <utility>
+
 #include "utils/nuocc_type_check.hpp"
 
 namespace nuocc
 {
+
+namespace
+{
+
+void RequireChild(const AstNodePtr& child)
+{
+    assert(child != nullptr);
+}
+
+}   /* namespace */
 
 /* AstNode */
 AstNode::AstNode(AstNodeTag node_type, PrimitiveType type)
@@ -13,7 +26,7 @@ AstNode::AstNode(AstNodeTag node_type, PrimitiveType type)
       node_type_(node_type),
       type_(type) {}
 
-AstNode::AstNode(AstNodeTag node_type, PrimitiveType type, AstNodePtr& left)
+AstNode::AstNode(AstNodeTag node_type, PrimitiveType type, AstNodePtr left)
     : left_(std::move(left)),
       mid_(nullptr),
       right_(nullptr),
@@ -22,8 +35,8 @@ AstNode::AstNode(AstNodeTag node_type, PrimitiveType type, AstNodePtr& left)
 
 AstNode::AstNode(AstNodeTag node_type,
     PrimitiveType type,
-    AstNodePtr& left,
-    AstNodePtr& right)
+    AstNodePtr left,
+    AstNodePtr right)
     : left_(std::move(left)),
       mid_(nullptr),
       right_(std::move(right)),
@@ -32,9 +45,9 @@ AstNode::AstNode(AstNodeTag node_type,
 
 AstNode::AstNode(AstNodeTag node_type,
     PrimitiveType type,
-    AstNodePtr& left,
-    AstNodePtr& mid,
-    AstNodePtr& right)
+    AstNodePtr left,
+    AstNodePtr mid,
+    AstNodePtr right)
     : left_(std::move(left)),
       mid_(std::move(mid)),
       right_(std::move(right)),
@@ -102,15 +115,21 @@ void AstNode::SetComposite(const std::shared_ptr<CompositeType>& composite)
 }
 
 /* AstOperator */
-AstOperator::AstOperator(AstNodePtr& left,
-    AstNodePtr& right,
+AstOperator::AstOperator(AstNodePtr left,
+    AstNodePtr right,
     NodeTag op_type,
     PrimitiveType type)
-    : AstNode(A_AstOperator, type, left, right),
+    : AstNode(A_AstOperator, type, std::move(left), std::move(right)),
       op_type_(op_type)
 {
-    SetComposite(GetLeft()->GetComposite()
-                     ? GetLeft()->GetComposite() : GetRight()->GetComposite());
+    RequireChild(GetLeft());
+    RequireChild(GetRight());
+    if (BaseType(type) == PrimitiveType::kComposite)
+    {
+        SetComposite(GetLeft()->GetComposite()
+                         ? GetLeft()->GetComposite()
+                         : GetRight()->GetComposite());
+    }
 }
 
 NodeTag AstOperator::GetOpType() const
@@ -119,11 +138,11 @@ NodeTag AstOperator::GetOpType() const
 }
 
 /* AstIntLit */
-AstIntLit::AstIntLit(AstNodePtr& left,
-    AstNodePtr& right,
+AstIntLit::AstIntLit(AstNodePtr left,
+    AstNodePtr right,
     int32 value,
     PrimitiveType type)
-    : AstNode(A_AstIntLit, type, left, right),
+    : AstNode(A_AstIntLit, type, std::move(left), std::move(right)),
       value_(value) {}
 
 int32 AstIntLit::GetValue() const
@@ -142,10 +161,13 @@ const std::string& AstStrLit::GetText() const
 }
 
 /* AstIdentifier */
-AstIdentifier::AstIdentifier(AstNodePtr& left,
-    AstNodePtr& right,
+AstIdentifier::AstIdentifier(AstNodePtr left,
+    AstNodePtr right,
     const Symbol& symbol)
-    : AstNode(A_AstIdentifier, symbol.type, left, right),
+    : AstNode(A_AstIdentifier,
+              symbol.type,
+              std::move(left),
+              std::move(right)),
       symbol_(symbol)
 {
     SetComposite(symbol.composite);
@@ -157,24 +179,37 @@ const Symbol& AstIdentifier::GetSymbol() const
 }
 
 /* AstPrint */
-AstPrint::AstPrint(AstNodePtr& expression)
-    : AstNode(A_AstPrint, PrimitiveType::kNone, expression) {}
+AstPrint::AstPrint(AstNodePtr expression)
+    : AstNode(A_AstPrint, PrimitiveType::kNone, std::move(expression))
+{
+    RequireChild(GetLeft());
+}
 
 /* AstGlue */
-AstGlue::AstGlue(AstNodePtr& left, AstNodePtr& right)
-    : AstNode(A_AstGlue, PrimitiveType::kNone, left, right) {}
+AstGlue::AstGlue(AstNodePtr left, AstNodePtr right)
+    : AstNode(A_AstGlue,
+              PrimitiveType::kNone,
+              std::move(left),
+              std::move(right))
+{
+    RequireChild(GetLeft());
+    RequireChild(GetRight());
+}
 
 /* AstIf */
-AstIf::AstIf(AstNodePtr& condition,
-    AstNodePtr& true_branch,
-    AstNodePtr& false_branch,
+AstIf::AstIf(AstNodePtr condition,
+    AstNodePtr true_branch,
+    AstNodePtr false_branch,
     bool has_else)
     : AstNode(A_AstIf,
               PrimitiveType::kNone,
-              condition,
-              true_branch,
-              false_branch),
-      has_else_(has_else) {}
+              std::move(condition),
+              std::move(true_branch),
+              std::move(false_branch)),
+      has_else_(has_else)
+{
+    RequireChild(GetLeft());
+}
 
 bool AstIf::HasElse() const
 {
@@ -182,20 +217,35 @@ bool AstIf::HasElse() const
 }
 
 /* AstWhile */
-AstWhile::AstWhile(AstNodePtr& condition, AstNodePtr& body)
-    : AstNode(A_AstWhile, PrimitiveType::kNone, condition, body) {}
+AstWhile::AstWhile(AstNodePtr condition, AstNodePtr body)
+    : AstNode(A_AstWhile,
+              PrimitiveType::kNone,
+              std::move(condition),
+              std::move(body))
+{
+    RequireChild(GetLeft());
+}
 
 /* AstDoWhile */
-AstDoWhile::AstDoWhile(AstNodePtr& condition, AstNodePtr& body)
-    : AstNode(A_AstDoWhile, PrimitiveType::kNone, condition, body) {}
+AstDoWhile::AstDoWhile(AstNodePtr condition, AstNodePtr body)
+    : AstNode(A_AstDoWhile,
+              PrimitiveType::kNone,
+              std::move(condition),
+              std::move(body))
+{
+    RequireChild(GetLeft());
+}
 
 /* AstFor */
-AstFor::AstFor(AstNodePtr& condition, AstNodePtr& body, AstNodePtr& post)
+AstFor::AstFor(AstNodePtr condition, AstNodePtr body, AstNodePtr post)
     : AstNode(A_AstFor,
               PrimitiveType::kNone,
-              condition,
-              body,
-              post) {}
+              std::move(condition),
+              std::move(body),
+              std::move(post))
+{
+    RequireChild(GetLeft());
+}
 
 /* AstBreak */
 AstBreak::AstBreak() : AstNode(A_AstBreak, PrimitiveType::kNone) {}
@@ -214,8 +264,10 @@ const std::string& AstGoto::GetName() const
 }
 
 /* AstLabel */
-AstLabel::AstLabel(AstNodePtr& statement, const std::string& name)
-    : AstNode(A_AstLabel, PrimitiveType::kNone, statement),
+AstLabel::AstLabel(AstNodePtr statement, const std::string& name)
+    : AstNode(A_AstLabel,
+              PrimitiveType::kNone,
+              std::move(statement)),
       name_(name) {}
 
 const std::string& AstLabel::GetName() const
@@ -224,8 +276,8 @@ const std::string& AstLabel::GetName() const
 }
 
 /* AstCase */
-AstCase::AstCase(AstNodePtr& body, int32 value, bool is_default)
-    : AstNode(A_AstCase, PrimitiveType::kNone, body),
+AstCase::AstCase(AstNodePtr body, int32 value, bool is_default)
+    : AstNode(A_AstCase, PrimitiveType::kNone, std::move(body)),
       value_(value),
       is_default_(is_default) {}
 
@@ -240,9 +292,14 @@ bool AstCase::IsDefault() const
 }
 
 /* AstSwitch */
-AstSwitch::AstSwitch(AstNodePtr& expression, std::vector<AstNodePtr>& cases)
-    : AstNode(A_AstSwitch, PrimitiveType::kNone, expression),
-      cases_(std::move(cases)) {}
+AstSwitch::AstSwitch(AstNodePtr expression, std::vector<AstNodePtr> cases)
+    : AstNode(A_AstSwitch,
+              PrimitiveType::kNone,
+              std::move(expression)),
+      cases_(std::move(cases))
+{
+    RequireChild(GetLeft());
+}
 
 const std::vector<AstNodePtr>& AstSwitch::GetCases() const
 {
@@ -265,11 +322,13 @@ const Symbol& AstDeclare::GetSymbol() const
 }
 
 /* AstFunction */
-AstFunction::AstFunction(AstNodePtr& body,
+AstFunction::AstFunction(AstNodePtr body,
     const Symbol& symbol,
     int32 local_size,
-    std::vector<Symbol>& parameters)
-    : AstNode(A_AstFunction, PrimitiveType::kNone, body),
+    std::vector<Symbol> parameters)
+    : AstNode(A_AstFunction,
+              PrimitiveType::kNone,
+              std::move(body)),
       symbol_(symbol),
       local_size_(local_size),
       parameters_(std::move(parameters)) {}
@@ -290,13 +349,19 @@ const std::vector<Symbol>& AstFunction::GetParameters() const
 }
 
 /* AstWiden */
-AstWiden::AstWiden(AstNodePtr& expression, PrimitiveType type)
-    : AstNode(A_AstWiden, type, expression) {}
+AstWiden::AstWiden(AstNodePtr expression, PrimitiveType type)
+    : AstNode(A_AstWiden, type, std::move(expression))
+{
+    RequireChild(GetLeft());
+}
 
 /* AstScale */
-AstScale::AstScale(AstNodePtr& expression, PrimitiveType type, int32 size)
-    : AstNode(A_AstScale, type, expression),
-      size_(size) {}
+AstScale::AstScale(AstNodePtr expression, PrimitiveType type, int32 size)
+    : AstNode(A_AstScale, type, std::move(expression)),
+      size_(size)
+{
+    RequireChild(GetLeft());
+}
 
 int32 AstScale::GetSize() const
 {
@@ -304,11 +369,11 @@ int32 AstScale::GetSize() const
 }
 
 /* AstReturn */
-AstReturn::AstReturn(AstNodePtr& expression)
-    : AstNode(A_AstReturn, PrimitiveType::kNone, expression) {}
+AstReturn::AstReturn(AstNodePtr expression)
+    : AstNode(A_AstReturn, PrimitiveType::kNone, std::move(expression)) {}
 
 /* AstFuncCall */
-AstFuncCall::AstFuncCall(std::vector<AstNodePtr>& arguments,
+AstFuncCall::AstFuncCall(std::vector<AstNodePtr> arguments,
     const Symbol& symbol)
     : AstNode(A_AstFuncCall, symbol.type),
       symbol_(symbol),
@@ -346,22 +411,25 @@ const Symbol& AstAddress::GetSymbol() const
 }
 
 /* AstDeref */
-AstDeref::AstDeref(AstNodePtr& pointer, PrimitiveType type)
-    : AstNode(A_AstDeref, type, pointer)
+AstDeref::AstDeref(AstNodePtr pointer, PrimitiveType type)
+    : AstNode(A_AstDeref, type, std::move(pointer))
 {
-    SetComposite(GetLeft()->GetComposite());
+    RequireChild(GetLeft());
+    if (BaseType(type) == PrimitiveType::kComposite)
+        SetComposite(GetLeft()->GetComposite());
 }
 
 /* AstMember */
-AstMember::AstMember(AstNodePtr& base, const Symbol& member,
+AstMember::AstMember(AstNodePtr base, const Symbol& member,
     bool through_pointer)
     : AstNode(A_AstMember,
               member.stype == StructuralType::kArray
                   ? PointerTo(member.type) : member.type,
-              base),
+              std::move(base)),
       member_(member),
       through_pointer_(through_pointer)
 {
+    RequireChild(GetLeft());
     SetComposite(member.composite);
 }
 
@@ -376,41 +444,90 @@ bool AstMember::IsThroughPointer() const
 }
 
 /* AstAddressExpr */
-AstAddressExpr::AstAddressExpr(AstNodePtr& lvalue)
-    : AstNode(A_AstAddressExpr, PointerTo(lvalue->GetType()), lvalue)
+struct AstAddressExpr::Prepared
 {
-    SetComposite(GetLeft()->GetComposite());
+    PrimitiveType type;
+    AstNodePtr node;
+};
+
+AstAddressExpr::Prepared AstAddressExpr::Prepare(AstNodePtr lvalue)
+{
+    RequireChild(lvalue);
+    return {PointerTo(lvalue->GetType()), std::move(lvalue)};
+}
+
+AstAddressExpr::AstAddressExpr(Prepared prepared)
+    : AstNode(A_AstAddressExpr, prepared.type, std::move(prepared.node))
+{
+    RequireChild(GetLeft());
+    if (BaseType(prepared.type) == PrimitiveType::kComposite)
+        SetComposite(GetLeft()->GetComposite());
+}
+
+AstAddressExpr::AstAddressExpr(AstNodePtr lvalue)
+    : AstAddressExpr(Prepare(std::move(lvalue)))
+{
 }
 
 /* AstTernary */
-AstTernary::AstTernary(AstNodePtr& condition,
-    AstNodePtr& when_true,
-    AstNodePtr& when_false,
+AstTernary::AstTernary(AstNodePtr condition,
+    AstNodePtr when_true,
+    AstNodePtr when_false,
     PrimitiveType type,
     const std::shared_ptr<CompositeType>& composite)
-    : AstNode(A_AstTernary, type, condition, when_true, when_false)
+    : AstNode(A_AstTernary,
+              type,
+              std::move(condition),
+              std::move(when_true),
+              std::move(when_false))
 {
+    RequireChild(GetLeft());
+    RequireChild(GetMid());
+    RequireChild(GetRight());
     SetComposite(composite);
 }
 
 /* AstCast */
-AstCast::AstCast(AstNodePtr& expression, const TypeRef& type)
-    : AstNode(A_AstCast, type.type, expression)
+AstCast::AstCast(AstNodePtr expression, const TypeRef& type)
+    : AstNode(A_AstCast, type.type, std::move(expression))
 {
+    RequireChild(GetLeft());
     SetComposite(type.composite);
 }
 
 /* AstUnary */
-AstUnary::AstUnary(AstNodePtr& expression, AstNodeTag tag, PrimitiveType type)
-    : AstNode(tag, type, expression) {}
+AstUnary::AstUnary(AstNodePtr expression, AstNodeTag tag, PrimitiveType type)
+    : AstNode(tag, type, std::move(expression))
+{
+    RequireChild(GetLeft());
+}
 
 /* AstIncDec */
-AstIncDec::AstIncDec(AstNodePtr& place, int32 delta, bool post)
-    : AstNode(A_AstIncDec, place->GetType(), place),
+struct AstIncDec::Prepared
+{
+    PrimitiveType type;
+    AstNodePtr node;
+};
+
+AstIncDec::Prepared AstIncDec::Prepare(AstNodePtr place)
+{
+    RequireChild(place);
+    return {place->GetType(), std::move(place)};
+}
+
+AstIncDec::AstIncDec(Prepared prepared, int32 delta, bool post)
+    : AstNode(A_AstIncDec, prepared.type, std::move(prepared.node)),
       delta_(delta),
       post_(post)
 {
-    SetComposite(GetLeft()->GetComposite());
+    RequireChild(GetLeft());
+    if (BaseType(prepared.type) == PrimitiveType::kComposite)
+        SetComposite(GetLeft()->GetComposite());
+}
+
+AstIncDec::AstIncDec(AstNodePtr place, int32 delta, bool post)
+    : AstIncDec(Prepare(std::move(place)), delta, post)
+{
 }
 
 const AstNodePtr& AstIncDec::GetPlace() const

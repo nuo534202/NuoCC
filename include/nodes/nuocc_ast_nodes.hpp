@@ -17,6 +17,10 @@ namespace nuocc
  * the right child, and an operator or a print node only uses the left
  * ones. An unused child stays a null pointer.
  *
+ * A constructor takes each child by value, so a caller transfers ownership
+ * with std::move or by passing a temporary. Children which every instance
+ * must have are asserted to be non-null.
+ *
  * A node which stands for an expression also carries the primitive type
  * of the value it produces. Statement nodes carry kNone.
  */
@@ -25,16 +29,16 @@ class AstNode
 protected:
     AstNode() = default;
     AstNode(AstNodeTag node_type, PrimitiveType type);
-    AstNode(AstNodeTag node_type, PrimitiveType type, AstNodePtr& left);
+    AstNode(AstNodeTag node_type, PrimitiveType type, AstNodePtr left);
     AstNode(AstNodeTag node_type,
             PrimitiveType type,
-            AstNodePtr& left,
-            AstNodePtr& right);
+            AstNodePtr left,
+            AstNodePtr right);
     AstNode(AstNodeTag node_type,
             PrimitiveType type,
-            AstNodePtr& left,
-            AstNodePtr& mid,
-            AstNodePtr& right);
+            AstNodePtr left,
+            AstNodePtr mid,
+            AstNodePtr right);
 
 public:
     virtual ~AstNode() = default;
@@ -83,8 +87,8 @@ private:
 class AstOperator : public AstNode
 {
 public:
-    AstOperator(AstNodePtr& left,
-                AstNodePtr& right,
+    AstOperator(AstNodePtr left,
+                AstNodePtr right,
                 NodeTag op_type,
                 PrimitiveType type);
     ~AstOperator() = default;
@@ -100,8 +104,8 @@ private:
 class AstIntLit : public AstNode
 {
 public:
-    AstIntLit(AstNodePtr& left,
-              AstNodePtr& right,
+    AstIntLit(AstNodePtr left,
+              AstNodePtr right,
               int32 value,
               PrimitiveType type);
     ~AstIntLit() = default;
@@ -139,8 +143,8 @@ private:
 class AstIdentifier : public AstNode
 {
 public:
-    AstIdentifier(AstNodePtr& left,
-                  AstNodePtr& right,
+    AstIdentifier(AstNodePtr left,
+                  AstNodePtr right,
                   const Symbol& symbol);
     ~AstIdentifier() = default;
 
@@ -158,7 +162,7 @@ private:
 class AstPrint : public AstNode
 {
 public:
-    explicit AstPrint(AstNodePtr& expression);
+    explicit AstPrint(AstNodePtr expression);
     ~AstPrint() = default;
 };
 
@@ -169,7 +173,7 @@ public:
 class AstGlue : public AstNode
 {
 public:
-    AstGlue(AstNodePtr& left, AstNodePtr& right);
+    AstGlue(AstNodePtr left, AstNodePtr right);
     ~AstGlue() = default;
 };
 
@@ -183,9 +187,9 @@ public:
 class AstIf : public AstNode
 {
 public:
-    AstIf(AstNodePtr& condition,
-          AstNodePtr& true_branch,
-          AstNodePtr& false_branch,
+    AstIf(AstNodePtr condition,
+          AstNodePtr true_branch,
+          AstNodePtr false_branch,
           bool has_else);
     ~AstIf() = default;
 
@@ -203,7 +207,7 @@ private:
 class AstWhile : public AstNode
 {
 public:
-    AstWhile(AstNodePtr& condition, AstNodePtr& body);
+    AstWhile(AstNodePtr condition, AstNodePtr body);
     ~AstWhile() = default;
 };
 
@@ -217,7 +221,7 @@ public:
 class AstDoWhile : public AstNode
 {
 public:
-    AstDoWhile(AstNodePtr& condition, AstNodePtr& body);
+    AstDoWhile(AstNodePtr condition, AstNodePtr body);
     ~AstDoWhile() = default;
 };
 
@@ -232,7 +236,7 @@ public:
 class AstFor : public AstNode
 {
 public:
-    AstFor(AstNodePtr& condition, AstNodePtr& body, AstNodePtr& post);
+    AstFor(AstNodePtr condition, AstNodePtr body, AstNodePtr post);
     ~AstFor() = default;
 };
 
@@ -285,7 +289,7 @@ private:
 class AstLabel : public AstNode
 {
 public:
-    AstLabel(AstNodePtr& statement, const std::string& name);
+    AstLabel(AstNodePtr statement, const std::string& name);
     ~AstLabel() = default;
 
 public:
@@ -304,7 +308,7 @@ private:
 class AstCase : public AstNode
 {
 public:
-    AstCase(AstNodePtr& body, int32 value, bool is_default);
+    AstCase(AstNodePtr body, int32 value, bool is_default);
     ~AstCase() = default;
 
 public:
@@ -324,7 +328,7 @@ private:
 class AstSwitch : public AstNode
 {
 public:
-    AstSwitch(AstNodePtr& expression, std::vector<AstNodePtr>& cases);
+    AstSwitch(AstNodePtr expression, std::vector<AstNodePtr> cases);
     ~AstSwitch() = default;
 
 public:
@@ -362,10 +366,10 @@ private:
 class AstFunction : public AstNode
 {
 public:
-    AstFunction(AstNodePtr& body,
+    AstFunction(AstNodePtr body,
                 const Symbol& symbol,
                 int32 local_size,
-                std::vector<Symbol>& parameters);
+                std::vector<Symbol> parameters);
     ~AstFunction() = default;
 
 public:
@@ -386,7 +390,7 @@ private:
 class AstWiden : public AstNode
 {
 public:
-    AstWiden(AstNodePtr& expression, PrimitiveType type);
+    AstWiden(AstNodePtr expression, PrimitiveType type);
     ~AstWiden() = default;
 };
 
@@ -398,7 +402,7 @@ public:
 class AstScale : public AstNode
 {
 public:
-    AstScale(AstNodePtr& expression, PrimitiveType type, int32 size);
+    AstScale(AstNodePtr expression, PrimitiveType type, int32 size);
     ~AstScale() = default;
 
 public:
@@ -414,7 +418,7 @@ private:
 class AstReturn : public AstNode
 {
 public:
-    explicit AstReturn(AstNodePtr& expression);
+    explicit AstReturn(AstNodePtr expression);
     ~AstReturn() = default;
 };
 
@@ -425,7 +429,7 @@ public:
 class AstFuncCall : public AstNode
 {
 public:
-    AstFuncCall(std::vector<AstNodePtr>& arguments, const Symbol& symbol);
+    AstFuncCall(std::vector<AstNodePtr> arguments, const Symbol& symbol);
     ~AstFuncCall() = default;
 
 public:
@@ -464,14 +468,14 @@ private:
 class AstDeref : public AstNode
 {
 public:
-    AstDeref(AstNodePtr& pointer, PrimitiveType type);
+    AstDeref(AstNodePtr pointer, PrimitiveType type);
     ~AstDeref() = default;
 };
 
 /* A member selected from a struct value with the `.` operator. */
 class AstMember : public AstNode {
 public:
-    AstMember(AstNodePtr& base, const Symbol& member, bool through_pointer);
+    AstMember(AstNodePtr base, const Symbol& member, bool through_pointer);
     ~AstMember() override = default;
 
     const Symbol& GetMember() const;
@@ -484,8 +488,13 @@ private:
 
 /* The address of an lvalue which is not a standalone variable. */
 class AstAddressExpr : public AstNode {
+private:
+    struct Prepared;
+    static Prepared Prepare(AstNodePtr lvalue);
+    explicit AstAddressExpr(Prepared prepared);
+
 public:
-    explicit AstAddressExpr(AstNodePtr& lvalue);
+    explicit AstAddressExpr(AstNodePtr lvalue);
     ~AstAddressExpr() override = default;
 };
 
@@ -498,9 +507,9 @@ public:
 class AstTernary : public AstNode
 {
 public:
-    AstTernary(AstNodePtr& condition,
-               AstNodePtr& when_true,
-               AstNodePtr& when_false,
+    AstTernary(AstNodePtr condition,
+               AstNodePtr when_true,
+               AstNodePtr when_false,
                PrimitiveType type,
                const std::shared_ptr<CompositeType>& composite);
     ~AstTernary() = default;
@@ -514,7 +523,7 @@ public:
 class AstCast : public AstNode
 {
 public:
-    AstCast(AstNodePtr& expression, const TypeRef& type);
+    AstCast(AstNodePtr expression, const TypeRef& type);
     ~AstCast() = default;
 };
 
@@ -528,7 +537,7 @@ public:
 class AstUnary : public AstNode
 {
 public:
-    AstUnary(AstNodePtr& expression, AstNodeTag tag, PrimitiveType type);
+    AstUnary(AstNodePtr expression, AstNodeTag tag, PrimitiveType type);
     ~AstUnary() = default;
 };
 
@@ -542,8 +551,13 @@ public:
  */
 class AstIncDec : public AstNode
 {
+private:
+    struct Prepared;
+    static Prepared Prepare(AstNodePtr place);
+    AstIncDec(Prepared prepared, int32 delta, bool post);
+
 public:
-    AstIncDec(AstNodePtr& place, int32 delta, bool post);
+    AstIncDec(AstNodePtr place, int32 delta, bool post);
     ~AstIncDec() = default;
 
 public:

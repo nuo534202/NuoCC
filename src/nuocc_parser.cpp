@@ -297,7 +297,10 @@ AstNodePtr Parser::FunctionDeclaration(const std::vector<NodePtr>& token_list,
      */
     body = Optimise(std::move(body));
 
-    return std::make_unique<AstFunction>(body, symbol, local_size, parameters);
+    return std::make_unique<AstFunction>(std::move(body),
+                                         symbol,
+                                         local_size,
+                                         std::move(parameters));
 }
 
 /*
@@ -344,7 +347,8 @@ AstNodePtr Parser::CompoundStatement(const std::vector<NodePtr>& token_list,
         }
         else
         {
-            AstNodePtr glued = std::make_unique<AstGlue>(left, statement.tree);
+            AstNodePtr glued = std::make_unique<AstGlue>(
+                std::move(left), std::move(statement.tree));
             left = std::move(glued);
         }
     }
@@ -547,7 +551,7 @@ AstNodePtr Parser::PrintStatement(const std::vector<NodePtr>& token_list,
         std::exit(1);
     }
 
-    return std::make_unique<AstPrint>(expression);
+    return std::make_unique<AstPrint>(std::move(expression));
 }
 
 /* declaration: type identifier_list ';' | type array_declaration ';'  ; */
@@ -730,7 +734,10 @@ AstNodePtr Parser::InitialiserAssignment(const Symbol& symbol,
      * The value is the left child and the variable it is stored in is the
      * right one, which is the order every assignment is built in.
      */
-    return std::make_unique<AstOperator>(expression, target, T_Assign, type);
+    return std::make_unique<AstOperator>(std::move(expression),
+                                         std::move(target),
+                                         T_Assign,
+                                         type);
 }
 
 /*
@@ -764,7 +771,9 @@ AstNodePtr Parser::CompositeInitialiser(const Symbol& symbol,
 
         AstNodePtr target = MakeIdentLeaf(symbol);
 
-        return std::make_unique<AstOperator>(source, target, T_Assign,
+        return std::make_unique<AstOperator>(std::move(source),
+                                             std::move(target),
+                                             T_Assign,
                                              PrimitiveType::kComposite);
     }
 
@@ -1039,7 +1048,8 @@ AstNodePtr Parser::MemberPlace(AstNodePtr place,
     const std::vector<const Symbol*>& path)
 {
     for (const Symbol* member : path)
-        place = std::make_unique<AstMember>(place, *member, false);
+        place = std::make_unique<AstMember>(
+            std::move(place), *member, false);
 
     return place;
 }
@@ -1094,7 +1104,10 @@ void Parser::StoreValue(AstNodePtr place,
     if (written.path.empty())
     {
         statements.push_back(std::make_unique<AstOperator>(
-            written.value, place, T_Assign, PrimitiveType::kComposite));
+            std::move(written.value),
+            std::move(place),
+            T_Assign,
+            PrimitiveType::kComposite));
         return;
     }
 
@@ -1105,8 +1118,9 @@ void Parser::StoreValue(AstNodePtr place,
         return;
     }
 
+    const PrimitiveType type = written.value->GetType();
     statements.push_back(std::make_unique<AstOperator>(
-        written.value, place, T_Assign, written.value->GetType()));
+        std::move(written.value), std::move(place), T_Assign, type));
 }
 
 /*
@@ -1858,13 +1872,16 @@ AstNodePtr Parser::ClearArray(const Symbol& symbol, int32 room)
     AstNodePtr zero = MakeIntLitLeaf(0, PrimitiveType::kInt);
     AstNodePtr counter_target = MakeIdentLeaf(counter);
     AstNodePtr start = std::make_unique<AstOperator>(
-        zero, counter_target, T_Assign, PrimitiveType::kInt);
+        std::move(zero),
+        std::move(counter_target),
+        T_Assign,
+        PrimitiveType::kInt);
 
     /* counter < room */
     AstNodePtr limit = MakeIntLitLeaf(room, PrimitiveType::kInt);
     AstNodePtr counting = MakeIdentLeaf(counter);
-    AstNodePtr condition = std::make_unique<AstOperator>(counting, limit, T_LT,
-                                                         PrimitiveType::kInt);
+    AstNodePtr condition = std::make_unique<AstOperator>(
+        std::move(counting), std::move(limit), T_LT, PrimitiveType::kInt);
 
     /*
      * *((char *)array + counter)= 0;
@@ -1879,23 +1896,30 @@ AstNodePtr Parser::ClearArray(const Symbol& symbol, int32 room)
     AstNodePtr base = std::make_unique<AstAddress>(symbol);
     AstNodePtr offset = MakeIdentLeaf(counter);
     AstNodePtr address = std::make_unique<AstOperator>(
-        base, offset, T_Plus, PointerTo(PrimitiveType::kChar));
-    AstNodePtr element = std::make_unique<AstDeref>(address,
+        std::move(base),
+        std::move(offset),
+        T_Plus,
+        PointerTo(PrimitiveType::kChar));
+    AstNodePtr element = std::make_unique<AstDeref>(std::move(address),
                                                     PrimitiveType::kChar);
     AstNodePtr nothing = MakeIntLitLeaf(0, PrimitiveType::kChar);
-    AstNodePtr body = std::make_unique<AstOperator>(nothing, element, T_Assign,
-                                                    PrimitiveType::kChar);
+    AstNodePtr body = std::make_unique<AstOperator>(
+        std::move(nothing),
+        std::move(element),
+        T_Assign,
+        PrimitiveType::kChar);
 
     /* counter= counter + 1; */
     AstNodePtr one = MakeIntLitLeaf(1, PrimitiveType::kInt);
     AstNodePtr step_target = MakeIdentLeaf(counter);
     AstNodePtr counted = MakeIdentLeaf(counter);
-    AstNodePtr sum = std::make_unique<AstOperator>(counted, one, T_Plus,
-                                                   PrimitiveType::kInt);
-    AstNodePtr step = std::make_unique<AstOperator>(sum, step_target, T_Assign,
-                                                    PrimitiveType::kInt);
+    AstNodePtr sum = std::make_unique<AstOperator>(
+        std::move(counted), std::move(one), T_Plus, PrimitiveType::kInt);
+    AstNodePtr step = std::make_unique<AstOperator>(
+        std::move(sum), std::move(step_target), T_Assign, PrimitiveType::kInt);
 
-    AstNodePtr loop = std::make_unique<AstFor>(condition, body, step);
+    AstNodePtr loop = std::make_unique<AstFor>(
+        std::move(condition), std::move(body), std::move(step));
 
     std::vector<AstNodePtr> statements;
     statements.push_back(std::move(start));
@@ -1965,10 +1989,11 @@ AstNodePtr Parser::ElementPlace(AstNodePtr place, int32 index)
     }
 
     const PrimitiveType pointer_type = place->GetType();
-    AstNodePtr address = std::make_unique<AstOperator>(place, offset, T_Plus,
-                                                       pointer_type);
+    AstNodePtr address = std::make_unique<AstOperator>(
+        std::move(place), std::move(offset), T_Plus, pointer_type);
 
-    return std::make_unique<AstDeref>(address, ValueAt(pointer_type));
+    return std::make_unique<AstDeref>(
+        std::move(address), ValueAt(pointer_type));
 }
 
 /*
@@ -1979,9 +2004,10 @@ AstNodePtr Parser::PlaceElementAssignment(AstNodePtr& place,
     AstNodePtr& value)
 {
     AstNodePtr element = ElementPlace(std::move(place), index);
+    const PrimitiveType type = value->GetType();
 
-    return std::make_unique<AstOperator>(value, element, T_Assign,
-                                         value->GetType());
+    return std::make_unique<AstOperator>(
+        std::move(value), std::move(element), T_Assign, type);
 }
 
 /*
@@ -2013,9 +2039,9 @@ AstNodePtr Parser::IfStatement(const std::vector<NodePtr>& token_list,
         false_branch = BodyStatement(token_list, i);
     }
 
-    return std::make_unique<AstIf>(condition,
-                                   true_branch,
-                                   false_branch,
+    return std::make_unique<AstIf>(std::move(condition),
+                                   std::move(true_branch),
+                                   std::move(false_branch),
                                    has_else);
 }
 
@@ -2037,7 +2063,7 @@ AstNodePtr Parser::WhileStatement(const std::vector<NodePtr>& token_list,
     AstNodePtr body = BodyStatement(token_list, i);
     loop_level_--;
 
-    return std::make_unique<AstWhile>(condition, body);
+    return std::make_unique<AstWhile>(std::move(condition), std::move(body));
 }
 
 /*
@@ -2068,7 +2094,8 @@ AstNodePtr Parser::DoStatement(const std::vector<NodePtr>& token_list,
 
     Match(token_list, i, T_Semicolon, ";");
 
-    return std::make_unique<AstDoWhile>(condition, body);
+    return std::make_unique<AstDoWhile>(
+        std::move(condition), std::move(body));
 }
 
 /*
@@ -2110,14 +2137,15 @@ AstNodePtr Parser::ForStatement(const std::vector<NodePtr>& token_list,
      * the body, because a continue goes on to it: `for (i= 0; i < 9; i=
      * i + 1) { continue; }` still counts.
      */
-    AstNodePtr loop = std::make_unique<AstFor>(condition, body, postop);
+    AstNodePtr loop = std::make_unique<AstFor>(
+        std::move(condition), std::move(body), std::move(postop));
 
     /* Nothing has to run before a loop which was written without a first
      * clause, so the loop stands on its own. */
     if (!preop)
         return loop;
 
-    return std::make_unique<AstGlue>(preop, loop);
+    return std::make_unique<AstGlue>(std::move(preop), std::move(loop));
 }
 
 /*
@@ -2142,9 +2170,7 @@ AstNodePtr Parser::ReturnStatement(const std::vector<NodePtr>& token_list,
             std::exit(1);
         }
 
-        AstNodePtr nothing = nullptr;
-
-        return std::make_unique<AstReturn>(nothing);
+        return std::make_unique<AstReturn>(nullptr);
     }
 
     if (current_function_type_.type == PrimitiveType::kVoid)
@@ -2168,7 +2194,7 @@ AstNodePtr Parser::ReturnStatement(const std::vector<NodePtr>& token_list,
 
     Match(token_list, i, T_RParen, ")");
 
-    return std::make_unique<AstReturn>(expression);
+    return std::make_unique<AstReturn>(std::move(expression));
 }
 
 /*
@@ -2270,7 +2296,8 @@ ParsedStatement Parser::LabelStatement(const std::vector<NodePtr>& token_list,
     ParsedStatement labelled = Statement(token_list, i);
     AstNodePtr body = std::move(labelled.tree);
 
-    return {std::make_unique<AstLabel>(body, name), labelled.semicolon};
+    return {std::make_unique<AstLabel>(std::move(body), name),
+            labelled.semicolon};
 }
 
 /*
@@ -2375,7 +2402,8 @@ AstNodePtr Parser::SwitchStatement(const std::vector<NodePtr>& token_list,
 
         AstNodePtr body = CaseBody(token_list, i);
 
-        cases.push_back(std::make_unique<AstCase>(body, value, is_default));
+        cases.push_back(std::make_unique<AstCase>(
+            std::move(body), value, is_default));
     }
 
     switch_level_--;
@@ -2389,7 +2417,7 @@ AstNodePtr Parser::SwitchStatement(const std::vector<NodePtr>& token_list,
         std::exit(1);
     }
 
-    return std::make_unique<AstSwitch>(expression, cases);
+    return std::make_unique<AstSwitch>(std::move(expression), std::move(cases));
 }
 
 namespace
@@ -2503,12 +2531,13 @@ AstNodePtr Parser::FuncCall(const std::vector<NodePtr>& token_list, idx_t& i)
         PrimitiveType wanted = PromotedType(arguments[k]->GetType());
 
         if (wanted != arguments[k]->GetType())
-            arguments[k] = std::make_unique<AstWiden>(arguments[k], wanted);
+            arguments[k] = std::make_unique<AstWiden>(
+                std::move(arguments[k]), wanted);
     }
 
     Match(token_list, i, T_RParen, ")");
 
-    return std::make_unique<AstFuncCall>(arguments, function);
+    return std::make_unique<AstFuncCall>(std::move(arguments), function);
 }
 
 /*
@@ -2709,7 +2738,7 @@ void Parser::MakeCondition(AstNodePtr& expression)
             static_cast<const AstOperator *>(expression.get())->GetOpType()))
         return;
 
-    expression = std::make_unique<AstUnary>(expression,
+    expression = std::make_unique<AstUnary>(std::move(expression),
                                             A_AstToBool,
                                             PrimitiveType::kInt);
 }
@@ -2909,7 +2938,9 @@ AstNodePtr Parser::BinaryExpression(
          */
         if (op_type == T_LogAnd || op_type == T_LogOr)
         {
-            left = std::make_unique<AstOperator>(left, right, op_type,
+            left = std::make_unique<AstOperator>(std::move(left),
+                                                 std::move(right),
+                                                 op_type,
                                                  PrimitiveType::kInt);
             continue;
         }
@@ -2958,7 +2989,7 @@ AstNodePtr Parser::PrefixExpression(const std::vector<NodePtr>& token_list,
                               << " is not supported yet!" << std::endl;
                     std::exit(1);
                 }
-                return std::make_unique<AstAddressExpr>(operand);
+                return std::make_unique<AstAddressExpr>(std::move(operand));
             }
 
             /*
@@ -3004,8 +3035,8 @@ AstNodePtr Parser::PrefixExpression(const std::vector<NodePtr>& token_list,
                 std::exit(1);
             }
 
-            return std::make_unique<AstDeref>(operand,
-                                              ValueAt(operand->GetType()));
+            const PrimitiveType type = ValueAt(operand->GetType());
+            return std::make_unique<AstDeref>(std::move(operand), type);
         }
         case T_Minus:
         {
@@ -3033,9 +3064,9 @@ AstNodePtr Parser::PrefixExpression(const std::vector<NodePtr>& token_list,
             if (PrimitiveSize(type) < PrimitiveSize(PrimitiveType::kShort))
                 ModifyType(operand, PrimitiveType::kShort, std::nullopt);
 
-            return std::make_unique<AstUnary>(operand,
-                                              A_AstNegate,
-                                              operand->GetType());
+            const PrimitiveType negated_type = operand->GetType();
+            return std::make_unique<AstUnary>(
+                std::move(operand), A_AstNegate, negated_type);
         }
         case T_Invert:
         {
@@ -3051,9 +3082,9 @@ AstNodePtr Parser::PrefixExpression(const std::vector<NodePtr>& token_list,
                 std::exit(1);
             }
 
-            return std::make_unique<AstUnary>(operand,
-                                              A_AstInvert,
-                                              operand->GetType());
+            const PrimitiveType inverted_type = operand->GetType();
+            return std::make_unique<AstUnary>(
+                std::move(operand), A_AstInvert, inverted_type);
         }
         case T_LogNot:
         {
@@ -3069,9 +3100,8 @@ AstNodePtr Parser::PrefixExpression(const std::vector<NodePtr>& token_list,
                 std::exit(1);
             }
 
-            return std::make_unique<AstUnary>(operand,
-                                              A_AstLogNot,
-                                              PrimitiveType::kInt);
+            return std::make_unique<AstUnary>(
+                std::move(operand), A_AstLogNot, PrimitiveType::kInt);
         }
         case T_Inc:
         case T_Dec:
@@ -3088,9 +3118,10 @@ AstNodePtr Parser::PrefixExpression(const std::vector<NodePtr>& token_list,
             AstNodePtr place = PostfixExpression(token_list, i);
 
             CheckIncrementable(place);
+            const int32 delta = IncrementStep(place, increment);
 
             return std::make_unique<AstIncDec>(
-                place, IncrementStep(place, increment), false);
+                std::move(place), delta, false);
         }
         default:
             return PostfixExpression(token_list, i);
@@ -3183,7 +3214,7 @@ AstNodePtr Parser::ParsePrimary(const std::vector<NodePtr>& token_list,
                  */
                 AstNodePtr expression = PrefixExpression(token_list, i);
 
-                return std::make_unique<AstCast>(expression, type);
+                return std::make_unique<AstCast>(std::move(expression), type);
             }
 
             i++;
@@ -3264,8 +3295,9 @@ AstNodePtr Parser::PostfixExpression(const std::vector<NodePtr>& token_list,
             i++;
             CheckIncrementable(expression);
 
+            const int32 delta = IncrementStep(expression, increment);
             expression = std::make_unique<AstIncDec>(
-                expression, IncrementStep(expression, increment), true);
+                std::move(expression), delta, true);
         } else {
             return expression;
         }
@@ -3316,8 +3348,10 @@ AstNodePtr Parser::MemberAccess(AstNodePtr base,
     AstNodePtr place = std::move(base);
 
     for (idx_t k = 0; k < path.size(); k++)
-        place = std::make_unique<AstMember>(place, *path[k],
-                                            through_pointer && k == 0);
+        place = std::make_unique<AstMember>(
+            std::move(place),
+            *path[k],
+            through_pointer && k == 0);
 
     return place;
 }
@@ -3403,10 +3437,11 @@ AstNodePtr Parser::ArrayAccess(AstNodePtr base,
         std::exit(1);
     }
 
-    AstNodePtr address = std::make_unique<AstOperator>(base, index, T_Plus,
-                                                       base_type);
+    AstNodePtr address = std::make_unique<AstOperator>(
+        std::move(base), std::move(index), T_Plus, base_type);
 
-    return std::make_unique<AstDeref>(address, ValueAt(base_type));
+    return std::make_unique<AstDeref>(
+        std::move(address), ValueAt(base_type));
 }
 
 /*
@@ -4092,18 +4127,13 @@ AstNodePtr Parser::MakeIntLitLeaf(const NodePtr& token, PrimitiveType type)
     const Literal<int, T_IntLit> *lit =
         static_cast<const Literal<int, T_IntLit>*>(token.get());
 
-    AstNodePtr left = nullptr;
-    AstNodePtr right = nullptr;
-
-    return std::make_unique<AstIntLit>(left, right, lit->GetValue(), type);
+    return std::make_unique<AstIntLit>(
+        nullptr, nullptr, lit->GetValue(), type);
 }
 
 AstNodePtr Parser::MakeIntLitLeaf(int32 value, PrimitiveType type)
 {
-    AstNodePtr left = nullptr;
-    AstNodePtr right = nullptr;
-
-    return std::make_unique<AstIntLit>(left, right, value, type);
+    return std::make_unique<AstIntLit>(nullptr, nullptr, value, type);
 }
 
 /*
@@ -4126,8 +4156,11 @@ AstNodePtr Parser::MakeTernary(AstNodePtr& condition,
      */
     if (type.type == PrimitiveType::kVoid &&
         when_false->GetType() == PrimitiveType::kVoid)
-        return std::make_unique<AstTernary>(condition, when_true, when_false,
-                                            PrimitiveType::kVoid, nullptr);
+        return std::make_unique<AstTernary>(std::move(condition),
+                                            std::move(when_true),
+                                            std::move(when_false),
+                                            PrimitiveType::kVoid,
+                                            nullptr);
 
     if (!ModifyType(when_false, type, std::nullopt))
     {
@@ -4144,16 +4177,16 @@ AstNodePtr Parser::MakeTernary(AstNodePtr& condition,
         type = other;
     }
 
-    return std::make_unique<AstTernary>(condition, when_true, when_false,
-                                        type.type, type.composite);
+    return std::make_unique<AstTernary>(std::move(condition),
+                                        std::move(when_true),
+                                        std::move(when_false),
+                                        type.type,
+                                        type.composite);
 }
 
 AstNodePtr Parser::MakeIdentLeaf(const Symbol& symbol)
 {
-    AstNodePtr left = nullptr;
-    AstNodePtr right = nullptr;
-
-    return std::make_unique<AstIdentifier>(left, right, symbol);
+    return std::make_unique<AstIdentifier>(nullptr, nullptr, symbol);
 }
 
 AstNodePtr Parser::MakeOperatorNode(AstNodePtr& left,
@@ -4200,8 +4233,8 @@ AstNodePtr Parser::MakeOperatorNode(AstNodePtr& left,
         case T_XorAssign:
         case T_LShiftAssign:
         case T_RShiftAssign:
-            return std::make_unique<AstOperator>(left, right,
-                                                 node->GetNodeTag(), type);
+            return std::make_unique<AstOperator>(
+                std::move(left), std::move(right), node->GetNodeTag(), type);
         default:
             std::cerr << "code error: token ";
             std::cerr << NodeTagToString(node->GetNodeTag());
@@ -4222,7 +4255,8 @@ AstNodePtr Parser::GlueStatements(std::vector<AstNodePtr>& statements)
             continue;
         }
 
-        AstNodePtr glued = std::make_unique<AstGlue>(tree, statement);
+        AstNodePtr glued = std::make_unique<AstGlue>(
+            std::move(tree), std::move(statement));
         tree = std::move(glued);
     }
 
