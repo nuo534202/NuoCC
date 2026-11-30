@@ -101,8 +101,8 @@ esac
 
 skipped=0
 
-# The compiler writes its assembly next to itself, so it is run in a
-# directory of its own and nothing is left behind in the project.
+# The compiler writes generated files beside each source, so test sources
+# are copied into a directory of their own and nothing is left in the project.
 if ! work_dir=$(mktemp -d); then
     echo "error: could not create a test work directory" >&2
     exit 2
@@ -139,11 +139,20 @@ for name in $programs; do
     # A test is one source file, or several when it is about what more than
     # one file of a program sees: they are named testN.c, testN_2.c and so
     # on, and they are all compiled together.
-    set -- "$script_dir/$name.c"
+    sources="$script_dir/$name.c"
     for extra in "$script_dir/$name"_*.c; do
         [ -f "$extra" ] || continue
-        set -- "$@" "$extra"
+        sources="$sources
+$extra"
     done
+    set --
+    while IFS= read -r source_file; do
+        copy=${source_file##*/}
+        cp "$source_file" "$work_dir/$copy"
+        set -- "$@" "$copy"
+    done <<EOF
+$sources
+EOF
 
     if ! (cd "$work_dir" && "$nuocc" -o out "$@" >compiler.log 2>&1); then
         echo "FAIL $name: the compiler could not build it"
@@ -217,7 +226,8 @@ while IFS= read -r name; do
         echo "error: could not create a work directory for $name" >&2
         exit 2
     fi
-    if ! (cd "$fixture_dir" && "$nuocc" -S "$source" \
+    cp "$source" "$fixture_dir/$name.c"
+    if ! (cd "$fixture_dir" && "$nuocc" -S "$name.c" \
             >/dev/null 2>&1); then
         echo "FAIL $name: the compiler could not build it"
         failed=$((failed + 1))
@@ -255,7 +265,9 @@ for source in "$script_dir"/errors/*.c; do
 
     # Nothing has to be assembled or linked to see that the source is
     # refused, so only the assembly is asked for.
-    if (cd "$work_dir" && "$nuocc" -S "$source" >/dev/null 2>trial.err); then
+    copy=${source##*/}
+    cp "$source" "$work_dir/$copy"
+    if (cd "$work_dir" && "$nuocc" -S "$copy" >/dev/null 2>trial.err); then
         echo "FAIL $name: the compiler accepted it"
         failed=$((failed + 1))
         continue

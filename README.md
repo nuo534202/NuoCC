@@ -40,9 +40,10 @@ Several source files may be named at once, and they are linked together:
 ./nuocc -o hello main.c helper.c
 ```
 
-What a compilation produces is written where the compiler is run and named
-after the input file, so `nuocc -c src/main.c` writes `main.o`. The object
-files made on the way to an executable are removed once it has been linked.
+What a compilation produces is written beside its input file with the input's
+suffix replaced, so `nuocc -c src/main.c` writes `src/main.o` and same-named
+sources in different directories do not collide. The object files made on the
+way to an executable are removed once it has been linked.
 
 ## Targets
 

@@ -185,7 +185,8 @@
     function which already has one is refused. The parameter names of a
     prototype are only placeholders, since it is the definition which
     gives them to the body.
-25. Compiler Command Line. `nuocc [-vcSTM] [-o outfile] file [file ...]`
+25. Compiler Command Line.
+    `nuocc [-vcSTM] [-o outfile|-ofile|--output=file] [--] file [file ...]`
     compiles one or more source files. Unless `-c` or `-S` says to stop
     earlier, it also assembles what it generated and links the result into
     an executable, which is `a.out` or the file `-o` names; the runtime in
@@ -196,12 +197,16 @@
     and `-M` prints the names that file declared: the globals with the
     values they start with, the functions with the types they take, the
     typedefs and the enum values, each with the size it takes in bytes.
-    What a compilation produces is written where the compiler is run, named
-    after the input file, and the object files made on the way to an
-    executable are removed once it has been linked. External tools receive
-    their arguments directly rather than through a shell, so a path containing
-    spaces or shell metacharacters remains one argument. A configured command
-    is split with single quotes, double quotes, and backslash escapes, without
+    What a compilation produces is written beside its input file with the
+    input's suffix replaced, so `one/file.c` and `two/file.c` never
+    overwrite each other. The object files made on the way to an executable
+    are removed once it has been linked; a failed compilation removes the
+    files it generated, including partial output, but does not remove paths
+    which existed before compilation. A `--` ends option parsing, allowing a
+    file name which begins with `-`. External tools receive their arguments
+    directly rather than through a shell, so a path containing spaces or shell
+    metacharacters remains one argument. A configured command is split with
+    single quotes, double quotes, and backslash escapes, without
     variable or glob expansion, so `CC="ccache '/path with space/cc'"`
     works. Captured standard output and standard error share a 64 MiB limit,
     and each external tool has a 30 minute timeout. Several generated files

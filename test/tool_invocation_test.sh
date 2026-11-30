@@ -21,13 +21,32 @@ cat > "$fake_cpp" <<'SCRIPT'
 if [ "${NUOCC_CPP_EXIT:-0}" -ne 0 ]; then
     exit "$NUOCC_CPP_EXIT"
 fi
+if [ -n "${NUOCC_CPP_FILE:-}" ]; then
+    cat "$NUOCC_CPP_FILE"
+    exit 0
+fi
 printf 'int main() { return(0); }\n'
 SCRIPT
 
 fake_cc=$tool_dir/cc
 cat > "$fake_cc" <<'SCRIPT'
 #!/bin/sh
-printf '%s\n' "$@" > "$NUOCC_CC_LOG"
+[ -z "${NUOCC_CC_LOG:-}" ] || printf '%s\n' "$@" > "$NUOCC_CC_LOG"
+output=
+compile=false
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-c" ]; then
+        compile=true
+    elif [ "$1" = "-o" ]; then
+        shift
+        output=$1
+    fi
+    shift
+done
+[ -z "$output" ] || : > "$output"
+if [ "${NUOCC_CC_FAIL_LINK:-0}" -ne 0 ] && [ "$compile" = false ]; then
+    exit 7
+fi
 exit "${NUOCC_CC_EXIT:-0}"
 SCRIPT
 
@@ -125,6 +144,114 @@ if [ "$(cat "$preserved")" != "keep this file" ]; then
     exit 1
 fi
 
+frontend_failure_dir=$work_dir/frontend-failure
+frontend_failure_source=$frontend_failure_dir/member_whole_value.c
+mkdir "$frontend_failure_dir"
+cat > "$frontend_failure_source" <<'SOURCE'
+struct inner { int x; };
+struct outer { struct inner child; };
+int main() { struct outer value; value.child; return(0); }
+SOURCE
+if (
+    cd "$frontend_failure_dir"
+    PATH="$tool_dir:$PATH" NUOCC_CPP_FILE="$frontend_failure_source" \
+        "$nuocc" -S "$frontend_failure_source"
+) >/dev/null 2>&1; then
+    echo "a code generation failure was accepted" >&2
+    exit 1
+fi
+if [ -e "$frontend_failure_dir/member_whole_value$code_suffix" ]; then
+    echo "a code generation failure left partial output behind" >&2
+    exit 1
+fi
+
+if (
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" "$nuocc" -o
+) >/dev/null 2>&1; then
+    echo "-o without a value was accepted" >&2
+    exit 1
+fi
+if (
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" "$nuocc" -o -c "$source"
+) >/dev/null 2>&1; then
+    echo "-o consumed another option as its value" >&2
+    exit 1
+fi
+
+missing_output=$work_dir/missing/program
+if (
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" "$nuocc" -o "$missing_output" "$source"
+) >/dev/null 2>&1; then
+    echo "an output in a missing directory was accepted" >&2
+    exit 1
+fi
+if [ -e "$work_dir/missing" ]; then
+    echo "the compiler created a missing output directory" >&2
+    exit 1
+fi
+
+attached_output=$work_dir/attached-program
+(
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" CC="\"$fake_cc\"" \
+        NUOCC_LWASM_LOG="$work_dir/attached-lwasm-arguments" \
+        NUOCC_LWASM_STDIN="$work_dir/attached-lwasm-input" \
+        "$nuocc" -o"$attached_output" "$source"
+)
+long_output=$work_dir/long-program
+(
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" CC="\"$fake_cc\"" \
+        NUOCC_LWASM_LOG="$work_dir/long-lwasm-arguments" \
+        NUOCC_LWASM_STDIN="$work_dir/long-lwasm-input" \
+        "$nuocc" "--output=$long_output" "$source"
+)
+
+leading_source=$work_dir/-leading.c
+printf 'int main() { return(0); }\n' > "$leading_source"
+(
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" "$nuocc" -S -- -leading.c
+)
+if [ ! -f "$work_dir/-leading$code_suffix" ]; then
+    echo "-- did not allow an input file beginning with a dash" >&2
+    exit 1
+fi
+
+mkdir "$work_dir/first" "$work_dir/second"
+printf 'int first() { return(1); }\n' > "$work_dir/first/same.c"
+printf 'int second() { return(2); }\n' > "$work_dir/second/same.c"
+(
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" "$nuocc" -S first/same.c second/same.c
+)
+if [ ! -f "$work_dir/first/same$code_suffix" ] ||
+   [ ! -f "$work_dir/second/same$code_suffix" ] ||
+   [ -e "$work_dir/same$code_suffix" ]; then
+    echo "same-named inputs did not keep their directories" >&2
+    exit 1
+fi
+
+alias_source=$work_dir/alias-output.c
+alias_output=./alias-output$code_suffix
+printf 'int main() { return(0); }\n' > "$alias_source"
+(
+    cd "$work_dir"
+    PATH="$tool_dir:$PATH" CC="\"$fake_cc\"" \
+        NUOCC_CC_LOG="$work_dir/alias-cc-arguments" \
+        NUOCC_QBE_LOG="$work_dir/alias-qbe-arguments" \
+        NUOCC_LWASM_LOG="$work_dir/alias-lwasm-arguments" \
+        NUOCC_LWASM_STDIN="$work_dir/alias-lwasm-input" \
+        "$nuocc" -o "$alias_output" "$alias_source"
+)
+if [ ! -f "$work_dir/alias-output$code_suffix" ]; then
+    echo "an aliased final output was removed" >&2
+    exit 1
+fi
+
 if [ "$target" != "m6809" ]; then
     for bad_command in "''" "   " "'cc" 'cc\'; do
         if (
@@ -172,6 +299,25 @@ if [ "$target" = "m6809" ]; then
         exit 1
     fi
 
+    failed_dir=$work_dir/lwasm-failure
+    failed_source=$failed_dir/failed.c
+    mkdir "$failed_dir"
+    printf 'int main() { return(0); }\n' > "$failed_source"
+    if (
+        cd "$failed_dir"
+        PATH="$tool_dir:$PATH" NUOCC_LWASM_LOG="$lwasm_log" \
+            NUOCC_LWASM_EXIT=6 "$nuocc" -o "$failed_dir/program" \
+            "$failed_source"
+    ) >/dev/null 2>&1; then
+        echo "an lwasm failure was accepted" >&2
+        exit 1
+    fi
+    if [ -e "$failed_dir/failed$code_suffix" ] ||
+       [ -e "$failed_dir/program" ]; then
+        echo "an lwasm failure left output behind" >&2
+        exit 1
+    fi
+
     lwasm_only_dir=$work_dir/lwasm-only
     multi_input=$work_dir/multi-file-input
     multi_output=$work_dir/multi-file-program
@@ -200,7 +346,8 @@ fi
 cc_log=$work_dir/cc-arguments
 cc_expected=$work_dir/cc-expected
 qbe_log=$work_dir/qbe-arguments
-printf '%s\n' '-c' "$stem.s" '-o' "$stem.o" > "$cc_expected"
+printf '%s\n' '-c' "$work_dir/$stem.s" '-o' "$work_dir/$stem.o" \
+    > "$cc_expected"
 (
     cd "$work_dir"
     PATH="$tool_dir:$PATH" CC="\"$fake_cc\"" NUOCC_CC_LOG="$cc_log" \
@@ -223,7 +370,8 @@ if [ ! -f "$work_dir/$stem.s" ]; then
 fi
 
 if [ "$target" = "qbe" ]; then
-    printf '%s\n' '-o' "$stem.s" "$stem.q" > "$expected"
+    printf '%s\n' '-o' "$work_dir/$stem.s" "$work_dir/$stem.q" \
+        > "$expected"
     cmp -s "$expected" "$qbe_log" || {
         echo "qbe received different arguments" >&2
         exit 1
@@ -232,7 +380,7 @@ fi
 
 link_output=$work_dir/program
 link_expected=$work_dir/link-expected
-printf '%s\n' '-o' "$link_output" "$stem.o" \
+printf '%s\n' '-o' "$link_output" "$work_dir/$stem.o" \
     "$source_dir/lib/printint.c" > "$link_expected"
 (
     cd "$work_dir"
@@ -244,7 +392,8 @@ cmp -s "$link_expected" "$cc_log" || {
     exit 1
 }
 if [ "$target" = "qbe" ]; then
-    printf '%s\n' '-o' "$stem.s" "$stem.q" > "$expected"
+    printf '%s\n' '-o' "$work_dir/$stem.s" "$work_dir/$stem.q" \
+        > "$expected"
     cmp -s "$expected" "$qbe_log" || {
         echo "qbe did not produce the link input" >&2
         exit 1
@@ -258,6 +407,51 @@ if [ "$target" = "qbe" ]; then
         exit 1
     fi
 fi
+
+failed_dir=$work_dir/assembler-failure
+failed_source=$failed_dir/failed.c
+mkdir "$failed_dir"
+printf 'int main() { return(0); }\n' > "$failed_source"
+if (
+    cd "$failed_dir"
+    PATH="$tool_dir:$PATH" CC="\"$fake_cc\"" \
+        NUOCC_CC_LOG="$work_dir/failed-cc-arguments" \
+        NUOCC_CC_EXIT=7 NUOCC_QBE_LOG="$work_dir/failed-qbe-arguments" \
+        NUOCC_QBE_EXIT=0 "$nuocc" -c "$failed_source"
+) >/dev/null 2>&1; then
+    echo "an assembler failure was accepted" >&2
+    exit 1
+fi
+for failed in "$failed_dir/failed.q" "$failed_dir/failed.s" \
+              "$failed_dir/failed.o"; do
+    if [ -e "$failed" ]; then
+        echo "an assembler failure left an intermediate behind" >&2
+        exit 1
+    fi
+done
+
+link_dir=$work_dir/link-failure
+link_source=$link_dir/failed.c
+link_output=$link_dir/program
+mkdir "$link_dir"
+printf 'int main() { return(0); }\n' > "$link_source"
+if (
+    cd "$link_dir"
+    PATH="$tool_dir:$PATH" CC="\"$fake_cc\"" \
+        NUOCC_CC_LOG="$work_dir/link-failure-arguments" \
+        NUOCC_CC_FAIL_LINK=1 NUOCC_QBE_LOG="$work_dir/link-qbe-arguments" \
+        NUOCC_QBE_EXIT=0 "$nuocc" -o "$link_output" "$link_source"
+) >/dev/null 2>&1; then
+    echo "a link failure was accepted" >&2
+    exit 1
+fi
+for failed in "$link_dir/failed.q" "$link_dir/failed.s" \
+              "$link_dir/failed.o" "$link_output"; do
+    if [ -e "$failed" ]; then
+        echo "a link failure left generated output behind" >&2
+        exit 1
+    fi
+done
 
 ccache_dir=$work_dir/ccache-path
 quoted_cc_dir="$work_dir/compiler path"

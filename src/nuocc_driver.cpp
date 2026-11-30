@@ -1,13 +1,14 @@
 #include "nuocc_driver.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "nuocc_asm_codegen.hpp"
 #include "nuocc_parser.hpp"
@@ -177,40 +178,221 @@ bool ResolveTool(const std::string& value, const std::string& tool_name,
     return true;
 }
 
-/* The file name without the directories it is found in. */
-std::string FileName(const std::string& path)
-{
-    const size_t slash = path.find_last_of('/');
-
-    if (slash == std::string::npos)
-        return path;
-
-    return path.substr(slash + 1);
-}
-
 /*
- * The file name with its suffix replaced, or an empty name when it has no
- * suffix to replace. The result has no directory: what a compilation
- * produces is written where the compiler was run, the way the other
- * compilers do it, and not into the directory the source is read from.
+ * The path with its suffix replaced, or an empty name when it has none.
+ * Directories are kept so two sources with the same base name in different
+ * directories cannot overwrite one another.
  */
 std::string ReplaceSuffix(const std::string& path, const std::string& suffix)
 {
-    std::string name = FileName(path);
-    const size_t dot = name.find_last_of('.');
+    std::filesystem::path output(path);
 
-    if (dot == std::string::npos)
+    if (!output.has_extension())
         return "";
 
-    return name.substr(0, dot) + suffix;
+    output.replace_extension(suffix);
+    return output.string();
 }
 
+/* Compare paths which name the same file through directory links. */
+std::filesystem::path FileIdentity(const std::string& path)
+{
+    std::error_code error;
+    const std::filesystem::path canonical =
+        std::filesystem::weakly_canonical(path, error);
+    if (!error)
+        return canonical;
+
+    error.clear();
+    const std::filesystem::path absolute =
+        std::filesystem::absolute(path, error);
+    if (!error)
+        return absolute.lexically_normal();
+    return std::filesystem::path(path).lexically_normal();
+}
+
+std::vector<std::string>& PendingExitRemovals()
+{
+    static std::vector<std::string> paths;
+    return paths;
+}
+
+/*
+ * The parser and code generator report some errors by ending the process,
+ * which skips stack destructors. Remove any files still owned by a guard
+ * before the process exits so those errors cannot leave partial output.
+ */
+void RemovePendingFilesAtExit()
+{
+    for (const std::string& path : PendingExitRemovals())
+    {
+        std::error_code error;
+        std::filesystem::remove(path, error);
+        if (error)
+        {
+            std::cerr << "error: could not remove intermediate file "
+                      << path << ": " << error.message() << std::endl;
+        }
+    }
+}
+
+void TrackExitCleanup(const std::string& path)
+{
+    PendingExitRemovals();
+    static const bool registered = std::atexit(RemovePendingFilesAtExit) == 0;
+    if (registered)
+        PendingExitRemovals().push_back(path);
+}
+
+void ForgetExitCleanup(const std::string& path)
+{
+    std::erase(PendingExitRemovals(), path);
+}
+
+/*
+ * Newly generated intermediate files are removed when their guard leaves
+ * scope. A caller may explicitly clean them and learn whether every removal
+ * succeeded, or keep a final -c output.
+ */
+class CreatedFiles
+{
+public:
+    CreatedFiles() = default;
+    CreatedFiles(const CreatedFiles&) = delete;
+    CreatedFiles& operator=(const CreatedFiles&) = delete;
+
+    ~CreatedFiles()
+    {
+        Clean();
+    }
+
+    void Add(const std::string& path)
+    {
+        const std::filesystem::path identity = FileIdentity(path);
+        const auto same = [&identity](const std::string& held) {
+            return FileIdentity(held) == identity;
+        };
+        if (std::find_if(files_.begin(), files_.end(), same) != files_.end())
+            return;
+
+        files_.push_back(path);
+        TrackExitCleanup(path);
+    }
+
+    void Keep(const std::string& path)
+    {
+        const std::filesystem::path identity = FileIdentity(path);
+        const auto same = [&identity](const std::string& held) {
+            return FileIdentity(held) == identity;
+        };
+        const auto it = std::find_if(files_.begin(), files_.end(), same);
+        if (it != files_.end())
+        {
+            ForgetExitCleanup(*it);
+            files_.erase(it);
+        }
+    }
+
+    bool Clean()
+    {
+        bool succeeded = true;
+
+        for (const std::string& path : files_)
+        {
+            std::error_code error;
+            const bool removed = std::filesystem::remove(path, error);
+
+            if (error)
+            {
+                std::cerr << "error: could not remove intermediate file "
+                          << path << ": " << error.message() << std::endl;
+                succeeded = false;
+            }
+            else if (!removed)
+            {
+                ForgetExitCleanup(path);
+                continue;
+            }
+
+            ForgetExitCleanup(path);
+        }
+
+        files_.clear();
+        return succeeded;
+    }
+
+private:
+    std::vector<std::string> files_;
+};
+
+/* Check that a linked program can be written to its named directory. */
+bool ValidateOutput(const std::string& output)
+{
+    const std::filesystem::path path(output);
+
+    if (path.filename().empty())
+    {
+        std::cerr << "error: the output path names no file: " << output
+                  << std::endl;
+        return false;
+    }
+
+    std::filesystem::path directory = path.parent_path();
+    if (directory.empty())
+        directory = ".";
+
+    std::error_code error;
+    if (!std::filesystem::is_directory(directory, error))
+    {
+        std::cerr << "error: the output directory " << directory.string();
+        if (error)
+            std::cerr << ": " << error.message();
+        else
+            std::cerr << " does not exist";
+        std::cerr << std::endl;
+        return false;
+    }
+
+    const bool exists = std::filesystem::exists(path, error);
+    if (error)
+    {
+        std::cerr << "error: could not inspect output " << output << ": "
+                  << error.message() << std::endl;
+        return false;
+    }
+
+    if (exists && std::filesystem::is_directory(path, error))
+    {
+        std::cerr << "error: the output path is a directory: " << output
+                  << std::endl;
+        return false;
+    }
+    if (error)
+    {
+        std::cerr << "error: could not inspect output " << output << ": "
+                  << error.message() << std::endl;
+        return false;
+    }
+
+    return true;
+}
+
+/* Inspect a path entry without following a final symbolic link. */
 bool InspectFile(const std::string& path, bool& exists)
 {
     std::error_code error;
-    exists = std::filesystem::exists(path, error);
-    if (!error)
+    const std::filesystem::file_status status =
+        std::filesystem::symlink_status(path, error);
+    if (error == std::errc::no_such_file_or_directory)
+    {
+        exists = false;
         return true;
+    }
+    if (!error)
+    {
+        exists = status.type() != std::filesystem::file_type::not_found;
+        return true;
+    }
 
     std::cerr << "error: could not inspect " << path << ": ";
     std::cerr << error.message() << std::endl;
@@ -238,7 +420,8 @@ void ReportToolFailure(const ToolCommand& command, const ToolResult& result)
 
 void Driver::Usage(const char* program) const
 {
-    std::cerr << "Usage: " << program << " [-vcSTM] [-o outfile] file ...";
+    std::cerr << "Usage: " << program
+              << " [-vcSTM] [-o outfile|-ofile|--output=file] [--] file ...";
     std::cerr << std::endl;
     std::cerr << "       -v give verbose output of the compilation stages";
     std::cerr << std::endl;
@@ -250,7 +433,9 @@ void Driver::Usage(const char* program) const
     std::cerr << std::endl;
     std::cerr << "       -M dump the names each input file declared";
     std::cerr << std::endl;
-    std::cerr << "       -o outfile, produce the outfile executable file";
+    std::cerr << "       -o outfile, -ofile or --output=file names the";
+    std::cerr << " executable" << std::endl;
+    std::cerr << "       -- ends option parsing so a file may begin with '-'";
     std::cerr << std::endl;
     std::cerr << "       --target, say which target this compiler was built";
     std::cerr << " for and stop" << std::endl;
@@ -284,22 +469,47 @@ bool Driver::ParseOptions(int argc, const char* const* argv)
             std::cout << CodeSuffix() << std::endl;
             std::exit(0);
         }
+        if (argument == "--")
+        {
+            i++;
+            break;
+        }
+
+        const auto set_output = [this](const std::string& output) {
+            if (output.empty() || output[0] == '-')
+            {
+                std::cerr << "error: -o needs a file name after it";
+                std::cerr << std::endl;
+                return false;
+            }
+
+            options_.output = output;
+            return true;
+        };
+
+        if (argument == "-o" || argument == "--output")
+        {
+            if (i + 1 == argc || !set_output(argv[++i]))
+                return false;
+            continue;
+        }
+        if (argument.rfind("-o", 0) == 0 && argument.size() > 2)
+        {
+            if (!set_output(argument.substr(2)))
+                return false;
+            continue;
+        }
+        if (argument.rfind("--output=", 0) == 0)
+        {
+            if (!set_output(argument.substr(9)))
+                return false;
+            continue;
+        }
 
         for (size_t k = 1; k < argument.size(); k++)
         {
             switch (argument[k])
             {
-                case 'o':
-                    if (i + 1 == argc)
-                    {
-                        std::cerr << "error: -o needs a file name after it";
-                        std::cerr << std::endl;
-                        return false;
-                    }
-
-                    options_.output = argv[++i];
-                    break;
-
                 case 'c':
                     options_.assemble = true;
                     options_.link = false;
@@ -328,9 +538,6 @@ bool Driver::ParseOptions(int argc, const char* const* argv)
                     return false;
             }
 
-            /* -o took the next argument with it. */
-            if (argument[k] == 'o')
-                break;
         }
     }
 
@@ -512,12 +719,7 @@ bool Driver::BuildProgram(const std::string& suffix,
     }
 
     std::vector<std::string> written;
-    std::vector<std::string> created;
-    const auto remove_created = [&created]()
-    {
-        for (const std::string& code : created)
-            std::remove(code.c_str());
-    };
+    CreatedFiles created;
 
     for (const std::string& source : options_.inputs)
     {
@@ -526,7 +728,6 @@ bool Driver::BuildProgram(const std::string& suffix,
         {
             std::cerr << "error: " << source << " has no suffix to replace";
             std::cerr << std::endl;
-            remove_created();
             return false;
         }
 
@@ -535,26 +736,16 @@ bool Driver::BuildProgram(const std::string& suffix,
 
         bool existed = false;
         if (!InspectFile(code, existed))
-        {
-            remove_created();
             return false;
-        }
-        if (!CompileToCode(source, code, cpp_command))
-        {
-            bool created_now = false;
-            if (!InspectFile(code, created_now))
-            {
-                remove_created();
-                return false;
-            }
-            if (!existed && created_now)
-                created.push_back(code);
-            remove_created();
-            return false;
-        }
-        written.push_back(code);
+
         if (!existed)
-            created.push_back(code);
+            created.Add(code);
+        if (!CompileToCode(source, code, cpp_command))
+            return false;
+
+        written.push_back(code);
+        if (!options_.link)
+            created.Keep(code);
     }
 
     if (!options_.link)
@@ -565,17 +756,19 @@ bool Driver::BuildProgram(const std::string& suffix,
     if (!command || command->arguments.empty())
     {
         std::cerr << "error: this target cannot build a program" << std::endl;
-        remove_created();
         return false;
     }
-    if (!RunCommand(*command))
-    {
-        remove_created();
+    bool output_existed = false;
+    if (!InspectFile(options_.output, output_existed))
         return false;
-    }
+    if (!output_existed)
+        created.Add(options_.output);
 
-    remove_created();
-    return true;
+    if (!RunCommand(*command))
+        return false;
+
+    created.Keep(options_.output);
+    return created.Clean();
 }
 
 int Driver::Run(int argc, const char* const* argv)
@@ -586,8 +779,11 @@ int Driver::Run(int argc, const char* const* argv)
         return 1;
     }
 
+    if (options_.link && !ValidateOutput(options_.output))
+        return 1;
+
     std::vector<std::string> objects;
-    std::vector<std::string> created_objects;
+    CreatedFiles created;
     std::vector<std::string> cpp_command;
     if (!ResolveTool(NUOCC_CPP, "preprocessor", cpp_command))
         return 1;
@@ -641,12 +837,18 @@ int Driver::Run(int argc, const char* const* argv)
         bool code_existed = false;
         if (!InspectFile(code, code_existed))
             return 1;
+
+        if (!code_existed)
+            created.Add(code);
         if (!CompileToCode(source, code, cpp_command))
             return 1;
 
         /* -S asks for the code itself, and stops there. */
         if (!options_.assemble && !options_.link)
+        {
+            created.Keep(code);
             continue;
+        }
 
         /*
          * A target which writes assembly itself has nothing to turn into
@@ -660,6 +862,9 @@ int Driver::Run(int argc, const char* const* argv)
             assembly = ReplaceSuffix(source, ".s");
             if (!InspectFile(assembly, assembly_existed))
                 return 1;
+
+            if (!assembly_existed)
+                created.Add(assembly);
             std::vector<std::string> arguments = code_tool_command;
             arguments.insert(arguments.end(), {"-o", assembly, code});
 
@@ -673,40 +878,34 @@ int Driver::Run(int argc, const char* const* argv)
 
         const std::string object = ReplaceSuffix(source, ".o");
         bool object_existed = false;
-        if (!InspectFile(object, object_existed) ||
-            !Assemble(assembly, object, compiler_command))
-        {
+        if (!InspectFile(object, object_existed))
             return 1;
-        }
 
-        /* The code the compiler wrote has done its work once it is an
-         * object file, and so has the assembly it was turned into. */
-        if (!code_existed)
-            std::remove(code.c_str());
-
-        if (assembly != code && !assembly_existed)
-            std::remove(assembly.c_str());
+        if (!object_existed)
+            created.Add(object);
+        if (!Assemble(assembly, object, compiler_command))
+            return 1;
 
         objects.push_back(object);
-        if (!object_existed)
-            created_objects.push_back(object);
+        if (!options_.link)
+            created.Keep(object);
     }
 
     if (options_.link)
     {
+        bool output_existed = false;
+        if (!InspectFile(options_.output, output_existed))
+            return 1;
+        if (!output_existed)
+            created.Add(options_.output);
+
         if (!Link(objects, compiler_command))
             return 1;
 
-        /*
-         * The object files were made so that the program could be linked,
-         * and are taken away once it has been. Keeping them is what the
-         * -c flag asks for.
-         */
-        for (const std::string& object : created_objects)
-            std::remove(object.c_str());
+        created.Keep(options_.output);
     }
 
-    return 0;
+    return created.Clean() ? 0 : 1;
 }
 
 }   /* namespace nuocc */

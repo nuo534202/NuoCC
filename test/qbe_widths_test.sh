@@ -38,10 +38,11 @@ if ! command -v cpp >/dev/null 2>&1; then
     echo "cpp is not available" >&2
     exit 77
 fi
+cp "$source_dir/test/qbe/widths.c" "$work_dir/widths.c"
 
 (
     cd "$work_dir"
-    "$nuocc" -S "$source_dir/test/qbe/widths.c" || {
+    "$nuocc" -S widths.c || {
         echo "the compiler could not write QBE output" >&2
         exit 1
     }
@@ -77,7 +78,7 @@ fi
 
 (
     cd "$work_dir"
-    "$nuocc" -o widths "$source_dir/test/qbe/widths.c" || {
+    "$nuocc" -o widths widths.c || {
         echo "the generated program could not be built" >&2
         exit 1
     }
