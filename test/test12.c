@@ -1,11 +1,13 @@
 int main(void)
 {
-  int i; char j;
+  int count; char byte_value;  /* NuoCC's char is unsigned. */
 
-  j= 20; print j;
-  i= 10; print i;
+  byte_value= 20; print byte_value;
+  count= 10; print count;
 
-  for (i= 1;   i <= 5; i= i + 1) { print i; }
-  for (j= 253; j != 2; j= j + 1) { print j; }
+  for (count= 1; count <= 5; count= count + 1) { print count; }
+  for (count= 253; count <= 257; count= count + 1) {
+    byte_value= (char)count; print byte_value;
+  }
     return(0);
 }

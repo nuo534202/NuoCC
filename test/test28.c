@@ -48,6 +48,8 @@ int main() {
     int *slots;
     struct node *links[2];
     struct node **link;
+    int first_value;
+    int second_value;
 
     print global.number;
     print global.first;
@@ -128,7 +130,9 @@ int main() {
     print calls;
     get()->number= 62;
     print calls;
-    print get()->number + get()->number;
+    first_value= get()->number;
+    second_value= get()->number;
+    print first_value + second_value;
     print calls;
     print (ptr= &global)->number;
     (global.number);
