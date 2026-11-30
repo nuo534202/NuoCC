@@ -3,7 +3,8 @@ struct point {
     int y;
 };
 
-struct point pair[2] = { 1, 2 };
+/* NuoCC rejects brace elision for an array whose element is a struct. */
+struct point pair[1] = { 1, 2 };
 
 int main() {
     return(0);

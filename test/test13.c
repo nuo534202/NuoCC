@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 int fred(int ignored) {
   return(56);
 }
